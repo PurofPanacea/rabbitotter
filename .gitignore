@@ -1,0 +1,21 @@
+# Dependency tracks (Never commit node_modules)
+node_modules/
+.pnpm-store/
+.pnpm-debug.log*
+
+# Environment and Private Keys (CRITICAL SAFETY)
+.env
+.env.local
+.env.*.local
+*.env
+
+# Local Prisma Engines Cache
+.prisma/
+
+# Production Build outputs
+dist/
+build/
+
+# Operating System garbage tracks
+.DS_Store
+Thumbs.db
