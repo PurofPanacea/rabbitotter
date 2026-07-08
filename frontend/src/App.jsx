@@ -13,6 +13,7 @@ import {
   Share,
   Image,
   Smile,
+  Trash2,
 } from "lucide-react";
 
 // Setup our backend base link string matching your Express instance port
@@ -54,6 +55,18 @@ export default function App() {
       setTweetText("");
     } catch (error) {
       console.error("Failed to broadcast tweet entry:", error);
+    }
+  };
+
+  // 🗑️ 3. DELETE A TWEET FROM THE DATABASE
+  const handleDeleteTweet = async (tweetId) => {
+    try {
+      await axios.delete(`http://localhost:5001/api/tweets/${tweetId}`);
+
+      // Instantly drop the deleted tweet from state to update the UI
+      setTweets(tweets.filter((t) => t.id !== tweetId));
+    } catch (error) {
+      console.error("Failed to remove tweet entry:", error);
     }
   };
 
@@ -214,22 +227,44 @@ export default function App() {
 
                   {/* Tweet Content Envelope */}
                   <div className="flex flex-col gap-1 flex-1">
-                    <div className="flex items-center gap-2 text-sm">
-                      <span className="font-bold text-slate-200 hover:underline">
-                        {tweet.author?.name || "User"}
-                      </span>
-                      <span className="text-slate-500">
-                        @{tweet.author?.username || "user"}
-                      </span>
-                      <span className="text-slate-600">·</span>
-                      <span className="text-slate-500 hover:underline text-xs">
-                        {new Date(tweet.createdAt).toLocaleDateString(
-                          undefined,
-                          { month: "short", day: "numeric" },
-                        )}
-                      </span>
-                    </div>
+                    {/* ✨ Trash Icon */}
+                    <div className="flex items-center justify-between w-full">
+                      <div className="flex items-center gap-2 text-sm">
+                        <span className="font-bold text-slate-200 hover:underline">
+                          {tweet.author?.name || "User"}
+                        </span>
+                        <span className="text-slate-500">
+                          @{tweet.author?.username || "user"}
+                        </span>
+                        <span className="text-slate-600">·</span>
+                        <span className="text-slate-500 hover:underline text-xs">
+                          {new Date(tweet.createdAt).toLocaleDateString(
+                            undefined,
+                            { month: "short", day: "numeric" },
+                          )}
+                        </span>
+                      </div>
 
+                      {/* 🗑️ Trash button explicitly matching current posting profile */}
+                      {tweet.author?.username === "danz" && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation(); // Prevents click events from triggering bubble-up behaviors
+                            handleDeleteTweet(tweet.id);
+                          }}
+                          className="text-slate-600 hover:text-red-500 p-1.5 rounded-full hover:bg-red-500/10 transition-colors"
+                          title="Delete Tweet"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                    {/* ✨ END OF NEW CONTAINER */}
+
+                    {/* Post Copy */}
+                    <p className="text-slate-200 whitespace-pre-wrap leading-normal break-words text-[15px]">
+                      {tweet.content}
+                    </p>
                     {/* Post Copy */}
                     <p className="text-slate-200 whitespace-pre-wrap leading-normal break-words text-[15px]">
                       {tweet.content}

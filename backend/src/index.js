@@ -117,6 +117,33 @@ app.post("/api/tweets", async (req, res) => {
   }
 });
 
+// 3. Delete a Tweet
+app.delete("/api/tweets/:id", async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    // Execute the deletion query using Prisma
+    await prisma.tweet.delete({
+      where: {
+        id: id,
+      },
+    });
+
+    return res
+      .status(200)
+      .json({ message: "Tweet successfully deleted from database" });
+  } catch (error) {
+    console.error("Error deleting tweet:", error);
+
+    // If the tweet ID doesn't exist, Prisma throws a specific error code we can catch
+    if (error.code === "P2025") {
+      return res.status(404).json({ error: "Tweet record not found" });
+    }
+
+    return res.status(500).json({ error: "Failed to delete tweet record" });
+  }
+});
+
 // Base Check Route
 app.get("/", (req, res) => {
   res.send("Twitter Engine API Node running smoothly! 𝕏");
