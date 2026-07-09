@@ -118,7 +118,7 @@ export default function App() {
           {/* Profile Identity Foot Container */}
           <div className="flex items-center justify-between p-2 rounded-full hover:bg-slate-900 cursor-pointer transition-colors duration-200 xl:w-full">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-12 bg-sky-600 rounded-full flex items-center justify-center font-bold text-white text-lg shadow-inner">
+              <div className="w-10 h-10 bg-sky-600 rounded-full flex items-center justify-center font-bold text-white text-lg shadow-inner">
                 D
               </div>
               <div className="hidden xl:flex flex-col leading-tight">
@@ -261,10 +261,6 @@ export default function App() {
                     </div>
                     {/* ✨ END OF NEW CONTAINER */}
 
-                    {/* Post Copy */}
-                    <p className="text-slate-200 whitespace-pre-wrap leading-normal break-words text-[15px]">
-                      {tweet.content}
-                    </p>
                     {/* Post Copy */}
                     <p className="text-slate-200 whitespace-pre-wrap leading-normal break-words text-[15px]">
                       {tweet.content}
