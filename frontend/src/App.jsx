@@ -81,7 +81,7 @@ export default function App() {
             {/* Logo Wrapper */}
             <div className="w-12 h-12 flex items-center justify-center rounded-full hover:bg-slate-900 cursor-pointer transition-colors duration-200">
               <span className="text-2xl font-bold tracking-tighter text-sky-400">
-                𝕏
+                🐧
               </span>
             </div>
 
@@ -240,7 +240,13 @@ export default function App() {
                         <span className="text-slate-500 hover:underline text-xs">
                           {new Date(tweet.createdAt).toLocaleDateString(
                             undefined,
-                            { month: "short", day: "numeric" },
+                            {
+                              weekday: "short",
+                              day: "numeric",
+                              month: "long",
+                              year: "numeric",
+                              timeZoneName: "long",
+                            },
                           )}
                         </span>
                       </div>
@@ -297,14 +303,14 @@ export default function App() {
         <aside className="hidden lg:block w-80 h-screen sticky top-0 py-2 flex flex-col gap-4 pl-4">
           <div className="bg-slate-900/60 border border-slate-800/50 p-4 rounded-2xl flex flex-col gap-2">
             <h2 className="text-lg font-black text-slate-100 tracking-tight">
-              Subscribe to Premium
+              Fuck that clown tesl0n
             </h2>
             <p className="text-sm text-slate-400 leading-snug">
-              Subscribe to unlock new features and if eligible, receive a share
-              of ads revenue.
+              this is a small ass server for shippers only with the exception of
+              certain biased-shippers
             </p>
             <button className="bg-sky-500 text-white font-bold py-2 px-4 rounded-full mt-2 hover:bg-sky-600 transition-colors text-sm">
-              Subscribe
+              who?
             </button>
           </div>
 
