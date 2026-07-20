@@ -144,6 +144,39 @@ app.delete("/api/tweets/:id", async (req, res) => {
   }
 });
 
+// 4. Search Tweets by Content Keyword
+app.get("/api/tweets/search", async (req, res) => {
+  const { q } = req.query; // e.g., /api/tweets/search?q=prisma
+
+  if (!q || !q.trim()) {
+    return res
+      .status(400)
+      .json({ error: "Search query parameter 'q' is required" });
+  }
+
+  try {
+    const tweets = await prisma.tweet.findMany({
+      where: {
+        content: {
+          contains: q,
+          mode: "insensitive", // Makes search case-insensitive
+        },
+      },
+      include: {
+        author: true,
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
+
+    return res.status(200).json(tweets);
+  } catch (error) {
+    console.error("Search error:", error);
+    return res.status(500).json({ error: "Failed to execute search query" });
+  }
+});
+
 // Base Check Route
 app.get("/", (req, res) => {
   res.send("Twitter Engine API Node running smoothly! 𝕏");
