@@ -1,9 +1,9 @@
-// src/index.js
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import prisma from "./db.js";
 import tweetRoutes from "./routes/tweets.js";
+import authRoutes from "./routes/auth.js";
 
 dotenv.config();
 
@@ -39,6 +39,7 @@ async function ensureSeedUser() {
 ensureSeedUser();
 
 // Mount API routes
+app.use("/api/auth", authRoutes);
 app.use("/api/tweets", tweetRoutes);
 
 // Base Health Check Route

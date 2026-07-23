@@ -11,6 +11,7 @@ model User {
   email     String   @unique
   username  String   @unique
   name      String
+  password  String? // Added for authentication
   avatar    String? // Storing initials or profile picture URLs
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

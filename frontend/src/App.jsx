@@ -3,6 +3,7 @@ import Sidebar from "./components/Sidebar";
 import TweetComposer from "./components/TweetComposer";
 import TweetFeed from "./components/TweetFeed";
 import RightSidebar from "./components/RightSidebar";
+import AuthModal from "./components/AuthModal";
 import {
   getTweets,
   searchTweets,
@@ -10,25 +11,29 @@ import {
   deleteTweet,
   likeTweet,
   repostTweet,
+  logoutUser,
 } from "./services/api";
 
 export default function App() {
+  const [token, setToken] = useState(() => localStorage.getItem("token"));
   const [tweetText, setTweetText] = useState("");
   const [tweets, setTweets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearching, setIsSearching] = useState(false);
 
-  // 📡 SYNCHRONIZE WITH DATABASE ON MOUNT
+  // 📡 SYNCHRONIZE WITH DATABASE ON MOUNT OR TOKEN CHANGE
   useEffect(() => {
-    fetchTweets();
-  }, []);
+    if (token) {
+      fetchTweets();
+    }
+  }, [token]);
 
   const fetchTweets = async () => {
     setLoading(true);
     try {
       const data = await getTweets();
-      setTweets(data);
+      setTweets(data || []);
     } catch (error) {
       console.error("Error loading tweet timeline feed:", error);
     } finally {
@@ -51,7 +56,7 @@ export default function App() {
     setLoading(true);
     try {
       const data = await searchTweets(query);
-      setTweets(data);
+      setTweets(data || []);
     } catch (error) {
       console.error("Search query execution failed:", error);
     } finally {
@@ -70,7 +75,7 @@ export default function App() {
     if (!tweetText.trim() || tweetText.length > 280) return;
 
     try {
-      const newTweet = await createTweet(tweetText, "danz");
+      const newTweet = await createTweet(tweetText);
       setTweets([newTweet, ...tweets]);
       setTweetText("");
     } catch (error) {
@@ -90,7 +95,6 @@ export default function App() {
 
   // ❤️ OPTIMISTIC UI LIKE HANDLER WITH DATABASE PERSISTENCE & ROLLBACK
   const handleLikeTweet = async (tweetId) => {
-    // 1. Optimistic Update: Instantly toggle heart color & count
     setTweets((prevTweets) =>
       prevTweets.map((tweet) => {
         if (String(tweet.id) === String(tweetId)) {
@@ -116,11 +120,8 @@ export default function App() {
       }),
     );
 
-    // 2. Network Request: Send update to Express + Neon PostgreSQL
     try {
       const updatedTweet = await likeTweet(tweetId);
-
-      // Re-sync state with exact response returned from server
       setTweets((prevTweets) =>
         prevTweets.map((t) =>
           String(t.id) === String(tweetId) ? { ...t, ...updatedTweet } : t,
@@ -128,14 +129,12 @@ export default function App() {
       );
     } catch (error) {
       console.error("Failed to persist like interaction:", error);
-      // 3. Rollback Protection: Re-fetch feed from database if API call fails
       fetchTweets();
     }
   };
 
   // 🔄 OPTIMISTIC UI REPOST HANDLER WITH DATABASE PERSISTENCE & ROLLBACK
   const handleRepostTweet = async (tweetId) => {
-    // 1. Optimistic Update: Instantly toggle green icon & count
     setTweets((prevTweets) =>
       prevTweets.map((tweet) => {
         if (String(tweet.id) === String(tweetId)) {
@@ -163,11 +162,8 @@ export default function App() {
       }),
     );
 
-    // 2. Network Request: Send update to Express + Neon PostgreSQL
     try {
       const updatedTweet = await repostTweet(tweetId);
-
-      // Re-sync state with exact response returned from server
       setTweets((prevTweets) =>
         prevTweets.map((t) =>
           String(t.id) === String(tweetId) ? { ...t, ...updatedTweet } : t,
@@ -175,10 +171,31 @@ export default function App() {
       );
     } catch (error) {
       console.error("Failed to persist repost interaction:", error);
-      // 3. Rollback Protection: Re-fetch feed if request fails
       fetchTweets();
     }
   };
+
+  const handleLogout = () => {
+    logoutUser();
+    setToken(null);
+    setTweets([]);
+  };
+
+  // 🔒 AUTH GUARD: If no active token, display authentication modal
+  if (!token) {
+    return (
+      <div className="min-h-screen bg-black text-slate-100 flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl">
+          <h1 className="text-2xl font-bold mb-6 text-center text-sky-400">
+            RabbitOtter
+          </h1>
+          <AuthModal
+            onLoginSuccess={() => setToken(localStorage.getItem("token"))}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-black text-slate-100 flex justify-center selection:bg-sky-500/30">
@@ -193,14 +210,22 @@ export default function App() {
               <h1 className="text-xl font-bold tracking-tight text-slate-100">
                 {isSearching ? `Search results for "${searchQuery}"` : "Home"}
               </h1>
-              {isSearching && (
+              <div className="flex items-center gap-3">
+                {isSearching && (
+                  <button
+                    onClick={clearSearch}
+                    className="text-xs font-semibold text-sky-400 hover:underline"
+                  >
+                    Back to timeline
+                  </button>
+                )}
                 <button
-                  onClick={clearSearch}
-                  className="text-xs font-semibold text-sky-400 hover:underline"
+                  onClick={handleLogout}
+                  className="text-xs font-semibold text-rose-400 hover:text-rose-300 border border-rose-500/30 px-3 py-1 rounded-full transition"
                 >
-                  Back to timeline
+                  Log out
                 </button>
-              )}
+              </div>
             </div>
             <div className="flex text-sm text-slate-400 font-semibold border-t border-slate-900 pt-2 -mx-4">
               <div className="flex-1 text-center py-2 hover:bg-slate-900/50 cursor-pointer text-slate-100 border-b-4 border-sky-500">

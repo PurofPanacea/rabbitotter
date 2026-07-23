@@ -1,7 +1,7 @@
 import axios from "axios";
 
-// 🌐 Target the host dynamic IP on port 5001 (e.g. http://172.20.10.4:5001/api/tweets)
-const API_BASE_URL = `http://${window.location.hostname}:5001/api/tweets`;
+// 🌐 Target the host dynamic IP on port 5001 root API base
+const API_BASE_URL = `http://${window.location.hostname}:5001/api`;
 
 // Helper to format Axios network errors clearly
 const handleAxiosError = (error, actionName) => {
@@ -18,10 +18,60 @@ const handleAxiosError = (error, actionName) => {
   throw formattedError;
 };
 
-// 1. Fetch all tweets for the feed
+// Helper to attach Authorization Bearer token automatically
+const getAuthHeaders = () => {
+  const token = localStorage.getItem("token");
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
+
+// ============================================================================
+// AUTHENTICATION API CALLS
+// ============================================================================
+
+export const loginUser = async (emailOrUsername, password) => {
+  try {
+    const response = await axios.post(`${API_BASE_URL}/auth/login`, {
+      emailOrUsername,
+      password,
+    });
+    if (response.data.token) {
+      localStorage.setItem("token", response.data.token);
+      localStorage.setItem("user", JSON.stringify(response.data.user));
+    }
+    return response.data;
+  } catch (error) {
+    handleAxiosError(error, "LOGIN");
+  }
+};
+
+export const signupUser = async (userData) => {
+  try {
+    const response = await axios.post(`${API_BASE_URL}/auth/signup`, userData);
+    if (response.data.token) {
+      localStorage.setItem("token", response.data.token);
+      localStorage.setItem("user", JSON.stringify(response.data.user));
+    }
+    return response.data;
+  } catch (error) {
+    handleAxiosError(error, "SIGNUP");
+  }
+};
+
+export const logoutUser = () => {
+  localStorage.removeItem("token");
+  localStorage.removeItem("user");
+};
+
+// ============================================================================
+// TWEET API CALLS
+// ============================================================================
+
+// 1. Fetch all tweets for the feed (secured with token so user tracking/permissions align)
 export const getTweets = async () => {
   try {
-    const response = await axios.get(API_BASE_URL);
+    const response = await axios.get(`${API_BASE_URL}/tweets`, {
+      headers: getAuthHeaders(),
+    });
     return response.data;
   } catch (error) {
     handleAxiosError(error, "GET Feed");
@@ -32,7 +82,8 @@ export const getTweets = async () => {
 export const searchTweets = async (query) => {
   try {
     const response = await axios.get(
-      `${API_BASE_URL}/search?q=${encodeURIComponent(query)}`,
+      `${API_BASE_URL}/tweets/search?q=${encodeURIComponent(query)}`,
+      { headers: getAuthHeaders() },
     );
     return response.data;
   } catch (error) {
@@ -40,23 +91,26 @@ export const searchTweets = async (query) => {
   }
 };
 
-// 3. Create a new tweet (defaults to username "danz")
-export const createTweet = async (content, username = "danz") => {
+// 3. Create a new tweet (secured with token)
+export const createTweet = async (content) => {
   try {
-    const response = await axios.post(API_BASE_URL, {
-      content,
-      username,
-    });
+    const response = await axios.post(
+      `${API_BASE_URL}/tweets`,
+      { content },
+      { headers: getAuthHeaders() },
+    );
     return response.data;
   } catch (error) {
     handleAxiosError(error, "POST Tweet");
   }
 };
 
-// 4. Delete a tweet by ID
+// 4. Delete a tweet by ID (secured with token)
 export const deleteTweet = async (tweetId) => {
   try {
-    const response = await axios.delete(`${API_BASE_URL}/${tweetId}`);
+    const response = await axios.delete(`${API_BASE_URL}/tweets/${tweetId}`, {
+      headers: getAuthHeaders(),
+    });
     return response.data;
   } catch (error) {
     handleAxiosError(error, "DELETE Tweet");
@@ -66,7 +120,13 @@ export const deleteTweet = async (tweetId) => {
 // 5. Toggle like status on a tweet
 export const likeTweet = async (tweetId) => {
   try {
-    const response = await axios.post(`${API_BASE_URL}/${tweetId}/like`);
+    const response = await axios.post(
+      `${API_BASE_URL}/tweets/${tweetId}/like`,
+      {},
+      {
+        headers: getAuthHeaders(),
+      },
+    );
     return response.data;
   } catch (error) {
     handleAxiosError(error, "LIKE Tweet");
@@ -79,7 +139,11 @@ export const toggleTweetLike = likeTweet;
 // 6. Repost a tweet
 export const repostTweet = async (tweetId) => {
   try {
-    const response = await axios.post(`${API_BASE_URL}/${tweetId}/repost`);
+    const response = await axios.post(
+      `${API_BASE_URL}/tweets/${tweetId}/repost`,
+      {},
+      { headers: getAuthHeaders() },
+    );
     return response.data;
   } catch (error) {
     handleAxiosError(error, "REPOST Tweet");

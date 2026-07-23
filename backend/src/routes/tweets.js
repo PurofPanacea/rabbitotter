@@ -1,5 +1,6 @@
 import { Router } from "express";
 import prisma from "../db.js";
+import { verifyToken } from "../middleware/auth.js";
 
 const router = Router();
 
@@ -7,10 +8,8 @@ const router = Router();
 // 1. SEARCH TWEETS BY KEYWORD (/api/tweets/search?q=keyword)
 // ============================================================================
 router.get("/search", async (req, res) => {
-  // Extract the query parameter 'q' from URL (e.g., /api/tweets/search?q=lol)
   const { q } = req.query;
 
-  // Guard clause: Return 400 Bad Request if search parameter is missing or empty
   if (!q || !q.trim()) {
     return res
       .status(400)
@@ -22,11 +21,11 @@ router.get("/search", async (req, res) => {
       where: {
         content: {
           contains: q,
-          mode: "insensitive", // Case-insensitive matching (e.g., "LOL" matches "lol")
+          mode: "insensitive",
         },
       },
-      include: { author: true }, // Join the author user record in the output
-      orderBy: { createdAt: "desc" }, // Show newest tweets first
+      include: { author: true },
+      orderBy: { createdAt: "desc" },
     });
 
     return res.status(200).json(tweets);
@@ -42,8 +41,8 @@ router.get("/search", async (req, res) => {
 router.get("/", async (req, res) => {
   try {
     const tweets = await prisma.tweet.findMany({
-      include: { author: true }, // Attach author information to each tweet
-      orderBy: { createdAt: "desc" }, // Sort newest to oldest
+      include: { author: true },
+      orderBy: { createdAt: "desc" },
     });
     return res.status(200).json(tweets);
   } catch (error) {
@@ -55,12 +54,11 @@ router.get("/", async (req, res) => {
 });
 
 // ============================================================================
-// 3. CREATE NEW TWEET (/api/tweets)
+// 3. CREATE NEW TWEET (/api/tweets) - PROTECTED
 // ============================================================================
-router.post("/", async (req, res) => {
-  const { content, username } = req.body;
+router.post("/", verifyToken, async (req, res) => {
+  const { content } = req.body;
 
-  // Validation: Don't allow empty or whitespace-only tweets
   if (!content || !content.trim()) {
     return res
       .status(400)
@@ -68,22 +66,13 @@ router.post("/", async (req, res) => {
   }
 
   try {
-    // Find the author record (defaults to @danz seed user if not supplied)
-    const user = await prisma.user.findUnique({
-      where: { username: username || "danz" },
-    });
-
-    if (!user) {
-      return res.status(404).json({ error: "Author profile record not found" });
-    }
-
-    // Insert new tweet linked to the user's ID
+    // req.user comes from the verified JWT middleware
     const newTweet = await prisma.tweet.create({
       data: {
         content: content,
-        authorId: user.id,
+        authorId: req.user.userId,
       },
-      include: { author: true }, // Return full tweet + author object
+      include: { author: true },
     });
 
     return res.status(201).json(newTweet);
@@ -97,39 +86,31 @@ router.post("/", async (req, res) => {
 // 4. TOGGLE TWEET LIKE (/api/tweets/:id/like)
 // ============================================================================
 router.post("/:id/like", async (req, res) => {
-  // Extract URL route parameter :id
   const { id } = req.params;
 
   try {
-    // Step A: Read current tweet state from Neon PostgreSQL
     const existingTweet = await prisma.tweet.findUnique({
       where: { id: id },
     });
 
-    // Handle non-existent ID
     if (!existingTweet) {
       return res.status(404).json({ error: "Tweet record not found" });
     }
 
-    // Step B: Invert boolean state (true -> false, or false -> true)
     const nextIsLiked = !existingTweet.isLiked;
-
-    // Step C: Adjust like count upward or downward accordingly
     const nextLikesCount = nextIsLiked
       ? (existingTweet.likesCount || 0) + 1
-      : Math.max(0, (existingTweet.likesCount || 0) - 1); // Math.max prevents negative counts
+      : Math.max(0, (existingTweet.likesCount || 0) - 1);
 
-    // Step D: Write updated fields back to PostgreSQL
     const updatedTweet = await prisma.tweet.update({
       where: { id: id },
       data: {
         isLiked: nextIsLiked,
         likesCount: nextLikesCount,
       },
-      include: { author: true }, // Include author object for frontend state replacement
+      include: { author: true },
     });
 
-    // Return the updated tweet JSON
     return res.status(200).json(updatedTweet);
   } catch (error) {
     console.error("Error updating tweet like status:", error);
@@ -144,7 +125,6 @@ router.post("/:id/repost", async (req, res) => {
   const { id } = req.params;
 
   try {
-    // Step A: Read current tweet state from Neon PostgreSQL
     const existingTweet = await prisma.tweet.findUnique({
       where: { id: id },
     });
@@ -153,15 +133,11 @@ router.post("/:id/repost", async (req, res) => {
       return res.status(404).json({ error: "Tweet record not found" });
     }
 
-    // Step B: Invert repost boolean state
     const nextIsReposted = !existingTweet.isReposted;
-
-    // Step C: Adjust repost count upward or downward accordingly
     const nextRepostsCount = nextIsReposted
       ? (existingTweet.repostsCount || 0) + 1
       : Math.max(0, (existingTweet.repostsCount || 0) - 1);
 
-    // Step D: Write updated fields back to PostgreSQL
     const updatedTweet = await prisma.tweet.update({
       where: { id: id },
       data: {
@@ -179,12 +155,26 @@ router.post("/:id/repost", async (req, res) => {
 });
 
 // ============================================================================
-// 6. DELETE TWEET (/api/tweets/:id)
+// 6. DELETE TWEET (/api/tweets/:id) - PROTECTED & AUTHOR-LOCKED
 // ============================================================================
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", verifyToken, async (req, res) => {
   const { id } = req.params;
 
   try {
+    const tweet = await prisma.tweet.findUnique({
+      where: { id: id },
+    });
+
+    if (!tweet) {
+      return res.status(404).json({ error: "Tweet record not found" });
+    }
+
+    if (tweet.authorId !== req.user.userId) {
+      return res
+        .status(403)
+        .json({ error: "Unauthorized to delete this tweet" });
+    }
+
     await prisma.tweet.delete({
       where: { id: id },
     });
@@ -194,12 +184,6 @@ router.delete("/:id", async (req, res) => {
       .json({ message: "Tweet successfully deleted from database" });
   } catch (error) {
     console.error("Error deleting tweet:", error);
-
-    // Prisma error code P2025: Record to delete does not exist
-    if (error.code === "P2025") {
-      return res.status(404).json({ error: "Tweet record not found" });
-    }
-
     return res.status(500).json({ error: "Failed to delete tweet record" });
   }
 });
