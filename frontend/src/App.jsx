@@ -82,34 +82,53 @@ export default function App() {
   const handleDeleteTweet = async (tweetId) => {
     try {
       await deleteTweet(tweetId);
-      setTweets(tweets.filter((t) => t.id !== tweetId));
+      setTweets(tweets.filter((t) => String(t.id) !== String(tweetId)));
     } catch (error) {
       console.error("Failed to remove tweet entry:", error);
     }
   };
 
-  // ❤️ OPTIMISTIC UI LIKE HANDLER
+  // ❤️ OPTIMISTIC UI LIKE HANDLER WITH DATABASE PERSISTENCE & ROLLBACK
   const handleLikeTweet = async (tweetId) => {
+    // 1. Optimistic Update: Instantly toggle heart color & increment/decrement count
     setTweets((prevTweets) =>
       prevTweets.map((tweet) => {
-        if (tweet.id === tweetId) {
-          const isLiked = tweet.is_liked;
+        if (String(tweet.id) === String(tweetId)) {
+          const currentlyLiked = Boolean(tweet.isLiked || tweet.is_liked);
+          const currentLikes = Number(
+            tweet.likesCount || tweet.likes_count || 0,
+          );
+
+          const nextLiked = !currentlyLiked;
+          const nextLikesCount = currentlyLiked
+            ? Math.max(0, currentLikes - 1)
+            : currentLikes + 1;
+
           return {
             ...tweet,
-            is_liked: !isLiked,
-            likes_count: isLiked
-              ? Number(tweet.likes_count || 0) - 1
-              : Number(tweet.likes_count || 0) + 1,
+            is_liked: nextLiked,
+            isLiked: nextLiked,
+            likes_count: nextLikesCount,
+            likesCount: nextLikesCount,
           };
         }
         return tweet;
       }),
     );
 
+    // 2. Network Request: Send update to Express + Neon PostgreSQL
     try {
-      await likeTweet(tweetId);
+      const updatedTweet = await likeTweet(tweetId);
+
+      // Re-sync with exact payload returned from server
+      setTweets((prevTweets) =>
+        prevTweets.map((t) =>
+          String(t.id) === String(tweetId) ? { ...t, ...updatedTweet } : t,
+        ),
+      );
     } catch (error) {
       console.error("Failed to persist like interaction:", error);
+      // 3. Rollback Protection: Re-fetch feed from database if API call drops
       fetchTweets();
     }
   };
@@ -118,14 +137,25 @@ export default function App() {
   const handleRepostTweet = async (tweetId) => {
     setTweets((prevTweets) =>
       prevTweets.map((tweet) => {
-        if (tweet.id === tweetId) {
-          const isReposted = tweet.is_reposted;
+        if (String(tweet.id) === String(tweetId)) {
+          const currentlyReposted = Boolean(
+            tweet.is_reposted || tweet.isReposted,
+          );
+          const currentReposts = Number(
+            tweet.reposts_count || tweet.repostsCount || 0,
+          );
+
+          const nextReposted = !currentlyReposted;
+          const nextRepostsCount = currentlyReposted
+            ? Math.max(0, currentReposts - 1)
+            : currentReposts + 1;
+
           return {
             ...tweet,
-            is_reposted: !isReposted,
-            reposts_count: isReposted
-              ? Number(tweet.reposts_count || 0) - 1
-              : Number(tweet.reposts_count || 0) + 1,
+            is_reposted: nextReposted,
+            isReposted: nextReposted,
+            reposts_count: nextRepostsCount,
+            repostsCount: nextRepostsCount,
           };
         }
         return tweet;
@@ -136,7 +166,7 @@ export default function App() {
       await repostTweet(tweetId);
     } catch (error) {
       console.error("Failed to persist repost interaction:", error);
-      fetchTweets();
+      fetchTweets(); // Rollback UI if backend request fails
     }
   };
 

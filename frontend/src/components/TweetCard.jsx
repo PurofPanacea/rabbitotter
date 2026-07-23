@@ -20,6 +20,13 @@ export default function TweetCard({
         });
   };
 
+  // Safe boolean & count checks (handles snake_case and camelCase)
+  const isLiked = Boolean(tweet?.is_liked || tweet?.isLiked);
+  const likesCount = tweet?.likes_count ?? tweet?.likesCount ?? 0;
+
+  const isReposted = Boolean(tweet?.is_reposted || tweet?.isReposted);
+  const repostsCount = tweet?.reposts_count ?? tweet?.repostsCount ?? 0;
+
   return (
     <article className="p-4 border-b border-slate-800 hover:bg-slate-900/20 transition-colors duration-150 flex gap-3 group cursor-pointer">
       {/* Avatar box initialization check */}
@@ -39,7 +46,7 @@ export default function TweetCard({
             </span>
             <span className="text-slate-600">·</span>
             <span className="text-slate-500 hover:underline text-xs">
-              {formatDate(tweet?.createdAt)}
+              {formatDate(tweet?.createdAt || tweet?.created_at)}
             </span>
           </div>
 
@@ -77,11 +84,11 @@ export default function TweetCard({
               onRepostTweet?.(tweet.id);
             }}
             className={`flex items-center gap-2 p-2 rounded-full hover:bg-green-500/10 hover:text-green-400 transition-colors group/btn ${
-              tweet?.is_reposted ? "text-green-400 font-bold" : ""
+              isReposted ? "text-green-400 font-bold" : "text-slate-500"
             }`}
           >
             <Repeat2 className="w-4 h-4" />
-            <span>{tweet?.reposts_count || 0}</span>
+            <span>{repostsCount}</span>
           </button>
 
           {/* Like Button */}
@@ -90,15 +97,15 @@ export default function TweetCard({
               e.stopPropagation();
               onLikeTweet?.(tweet.id);
             }}
-            className={`flex items-center gap-2 p-2 rounded-full hover:bg-pink-500/10 hover:text-pink-400 transition-colors group/btn ${
-              tweet?.is_liked ? "text-pink-400 font-bold" : ""
+            className={`flex items-center gap-2 p-2 rounded-full hover:bg-rose-500/10 hover:text-rose-500 transition-colors group/btn ${
+              isLiked ? "text-rose-500 font-bold" : "text-slate-500"
             }`}
           >
             <Heart
-              className="w-4 h-4"
-              fill={tweet?.is_liked ? "currentColor" : "none"}
+              className="w-4 h-4 transition-all duration-150"
+              fill={isLiked ? "currentColor" : "none"}
             />
-            <span>{tweet?.likes_count || 0}</span>
+            <span>{likesCount}</span>
           </button>
 
           <button className="flex items-center gap-2 p-2 rounded-full hover:bg-sky-500/10 hover:text-sky-400 transition-colors group/btn">
