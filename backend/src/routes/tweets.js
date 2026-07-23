@@ -94,7 +94,7 @@ router.post("/", async (req, res) => {
 });
 
 // ============================================================================
-// 4. TOGGLE TWEET LIKE (/api/tweets/:id/like) - UPDATED
+// 4. TOGGLE TWEET LIKE (/api/tweets/:id/like)
 // ============================================================================
 router.post("/:id/like", async (req, res) => {
   // Extract URL route parameter :id
@@ -138,7 +138,48 @@ router.post("/:id/like", async (req, res) => {
 });
 
 // ============================================================================
-// 5. DELETE TWEET (/api/tweets/:id)
+// 5. TOGGLE TWEET REPOST (/api/tweets/:id/repost)
+// ============================================================================
+router.post("/:id/repost", async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    // Step A: Read current tweet state from Neon PostgreSQL
+    const existingTweet = await prisma.tweet.findUnique({
+      where: { id: id },
+    });
+
+    if (!existingTweet) {
+      return res.status(404).json({ error: "Tweet record not found" });
+    }
+
+    // Step B: Invert repost boolean state
+    const nextIsReposted = !existingTweet.isReposted;
+
+    // Step C: Adjust repost count upward or downward accordingly
+    const nextRepostsCount = nextIsReposted
+      ? (existingTweet.repostsCount || 0) + 1
+      : Math.max(0, (existingTweet.repostsCount || 0) - 1);
+
+    // Step D: Write updated fields back to PostgreSQL
+    const updatedTweet = await prisma.tweet.update({
+      where: { id: id },
+      data: {
+        isReposted: nextIsReposted,
+        repostsCount: nextRepostsCount,
+      },
+      include: { author: true },
+    });
+
+    return res.status(200).json(updatedTweet);
+  } catch (error) {
+    console.error("Error updating tweet repost status:", error);
+    return res.status(500).json({ error: "Failed to update repost status" });
+  }
+});
+
+// ============================================================================
+// 6. DELETE TWEET (/api/tweets/:id)
 // ============================================================================
 router.delete("/:id", async (req, res) => {
   const { id } = req.params;

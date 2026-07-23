@@ -47,6 +47,6 @@ app.get("/", (req, res) => {
 });
 
 // Start Server
-app.listen(PORT, () => {
-  console.log(`🚀 Server successfully pulsing at http://localhost:${PORT}`);
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`🚀 Server successfully pulsing at http://0.0.0.0:${PORT}`);
 });

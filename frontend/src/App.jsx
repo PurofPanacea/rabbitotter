@@ -90,7 +90,7 @@ export default function App() {
 
   // ❤️ OPTIMISTIC UI LIKE HANDLER WITH DATABASE PERSISTENCE & ROLLBACK
   const handleLikeTweet = async (tweetId) => {
-    // 1. Optimistic Update: Instantly toggle heart color & increment/decrement count
+    // 1. Optimistic Update: Instantly toggle heart color & count
     setTweets((prevTweets) =>
       prevTweets.map((tweet) => {
         if (String(tweet.id) === String(tweetId)) {
@@ -120,7 +120,7 @@ export default function App() {
     try {
       const updatedTweet = await likeTweet(tweetId);
 
-      // Re-sync with exact payload returned from server
+      // Re-sync state with exact response returned from server
       setTweets((prevTweets) =>
         prevTweets.map((t) =>
           String(t.id) === String(tweetId) ? { ...t, ...updatedTweet } : t,
@@ -128,13 +128,14 @@ export default function App() {
       );
     } catch (error) {
       console.error("Failed to persist like interaction:", error);
-      // 3. Rollback Protection: Re-fetch feed from database if API call drops
+      // 3. Rollback Protection: Re-fetch feed from database if API call fails
       fetchTweets();
     }
   };
 
-  // 🔄 OPTIMISTIC UI REPOST HANDLER
+  // 🔄 OPTIMISTIC UI REPOST HANDLER WITH DATABASE PERSISTENCE & ROLLBACK
   const handleRepostTweet = async (tweetId) => {
+    // 1. Optimistic Update: Instantly toggle green icon & count
     setTweets((prevTweets) =>
       prevTweets.map((tweet) => {
         if (String(tweet.id) === String(tweetId)) {
@@ -162,11 +163,20 @@ export default function App() {
       }),
     );
 
+    // 2. Network Request: Send update to Express + Neon PostgreSQL
     try {
-      await repostTweet(tweetId);
+      const updatedTweet = await repostTweet(tweetId);
+
+      // Re-sync state with exact response returned from server
+      setTweets((prevTweets) =>
+        prevTweets.map((t) =>
+          String(t.id) === String(tweetId) ? { ...t, ...updatedTweet } : t,
+        ),
+      );
     } catch (error) {
       console.error("Failed to persist repost interaction:", error);
-      fetchTweets(); // Rollback UI if backend request fails
+      // 3. Rollback Protection: Re-fetch feed if request fails
+      fetchTweets();
     }
   };
 

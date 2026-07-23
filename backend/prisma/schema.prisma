@@ -30,13 +30,15 @@ model Tweet {
   updatedAt DateTime @updatedAt
 
   // --------------------------------------------------------------------------
-  // NEW ADDITIONS FOR LIKE FUNCTIONALITY:
+  // INTERACTION COUNTERS & STATES
   // --------------------------------------------------------------------------
-  // 1. likesCount: Stores total likes. Starts at 0 for every newly created tweet.
-  likesCount Int @default(0)
+  // 1. Likes tracking: Stores total count and toggle state.
+  likesCount Int     @default(0)
+  isLiked    Boolean @default(false)
 
-  // 2. isLiked: Tracks whether the tweet is currently liked. Defaults to false.
-  isLiked Boolean @default(false)
+  // 2. Reposts tracking: Stores total reposts and toggle state.
+  repostsCount Int     @default(0)
+  isReposted   Boolean @default(false)
 
   // Relation to User
   authorId String
