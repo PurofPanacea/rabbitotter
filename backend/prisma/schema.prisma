@@ -17,7 +17,9 @@ model User {
   updatedAt DateTime @updatedAt
 
   // Relationships
-  tweets Tweet[]
+  tweets  Tweet[]
+  likes   Like[]
+  reposts Repost[]
 
   // Follow system relationships
   followers Follow[] @relation("UserFollowers")
@@ -30,20 +32,41 @@ model Tweet {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // --------------------------------------------------------------------------
-  // INTERACTION COUNTERS & STATES
-  // --------------------------------------------------------------------------
-  // 1. Likes tracking: Stores total count and toggle state.
-  likesCount Int     @default(0)
-  isLiked    Boolean @default(false)
-
-  // 2. Reposts tracking: Stores total reposts and toggle state.
-  repostsCount Int     @default(0)
-  isReposted   Boolean @default(false)
-
   // Relation to User
   authorId String
   author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  // Per-user interactions
+  likes   Like[]
+  reposts Repost[]
+}
+
+model Like {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  tweetId String
+  tweet   Tweet  @relation(fields: [tweetId], references: [id], onDelete: Cascade)
+
+  // Ensures a user can only like a specific tweet once
+  @@unique([userId, tweetId])
+}
+
+model Repost {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  tweetId String
+  tweet   Tweet  @relation(fields: [tweetId], references: [id], onDelete: Cascade)
+
+  // Ensures a user can only repost a specific tweet once
+  @@unique([userId, tweetId])
 }
 
 model Follow {
@@ -58,6 +81,6 @@ model Follow {
   followingId String
   following   User   @relation("UserFollowers", fields: [followingId], references: [id], onDelete: Cascade)
 
-  // Prevents duplicate follow entries (e.g., following the same person twice)
+  // Prevents duplicate follow entries
   @@unique([followerId, followingId])
 }

@@ -2,6 +2,7 @@ import { MessageCircle, Repeat2, Heart, Share, Trash2 } from "lucide-react";
 
 export default function TweetCard({
   tweet,
+  currentUser, // 👈 Added currentUser prop
   onDeleteTweet,
   onLikeTweet,
   onRepostTweet,
@@ -20,6 +21,13 @@ export default function TweetCard({
         });
   };
 
+  // Check if active user is author of this post
+  const isAuthor =
+    (currentUser?.id && String(currentUser.id) === String(tweet?.authorId)) ||
+    (currentUser?.userId &&
+      String(currentUser.userId) === String(tweet?.authorId)) ||
+    (currentUser?.username && currentUser.username === tweet?.author?.username);
+
   // Safe boolean & count checks (handles snake_case and camelCase)
   const isLiked = Boolean(tweet?.is_liked || tweet?.isLiked);
   const likesCount = tweet?.likes_count ?? tweet?.likesCount ?? 0;
@@ -31,7 +39,10 @@ export default function TweetCard({
     <article className="p-4 border-b border-slate-800 hover:bg-slate-900/20 transition-colors duration-150 flex gap-3 group cursor-pointer">
       {/* Avatar box initialization check */}
       <div className="w-10 h-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-white uppercase shadow-sm flex-shrink-0">
-        {tweet?.author?.avatar || tweet?.author?.name?.[0] || "𝕏"}
+        {tweet?.author?.avatar ||
+          tweet?.author?.name?.[0] ||
+          tweet?.author?.username?.[0] ||
+          "𝕏"}
       </div>
 
       {/* Tweet Content Envelope */}
@@ -39,7 +50,7 @@ export default function TweetCard({
         <div className="flex items-center justify-between w-full">
           <div className="flex items-center gap-2 text-sm">
             <span className="font-bold text-slate-200 hover:underline">
-              {tweet?.author?.name || "User"}
+              {tweet?.author?.name || tweet?.author?.username || "User"}
             </span>
             <span className="text-slate-500">
               @{tweet?.author?.username || "user"}
@@ -50,8 +61,8 @@ export default function TweetCard({
             </span>
           </div>
 
-          {/* Trash button explicitly matching current posting profile */}
-          {tweet?.author?.username === "danz" && (
+          {/* Render trash icon dynamically if logged in user is the author */}
+          {isAuthor && (
             <button
               onClick={(e) => {
                 e.stopPropagation();

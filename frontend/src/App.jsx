@@ -12,15 +12,43 @@ import {
   likeTweet,
   repostTweet,
   logoutUser,
+  fetchCurrentUser,
 } from "./services/api";
 
 export default function App() {
+  const [user, setUser] = useState(null);
   const [token, setToken] = useState(() => localStorage.getItem("token"));
   const [tweetText, setTweetText] = useState("");
   const [tweets, setTweets] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [isInitializing, setIsInitializing] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearching, setIsSearching] = useState(false);
+
+  // 🛡️ INITIALIZE & VERIFY ACTIVE SESSION ON BOOT
+  const initAuth = async () => {
+    setIsInitializing(true);
+    try {
+      const currentUser = await fetchCurrentUser();
+      if (currentUser) {
+        setUser(currentUser);
+        setToken(localStorage.getItem("token"));
+      } else {
+        setUser(null);
+        setToken(null);
+      }
+    } catch (err) {
+      console.error("Auth initialization failed:", err);
+      setUser(null);
+      setToken(null);
+    } finally {
+      setIsInitializing(false);
+    }
+  };
+
+  useEffect(() => {
+    initAuth();
+  }, []);
 
   // 📡 SYNCHRONIZE WITH DATABASE ON MOUNT OR TOKEN CHANGE
   useEffect(() => {
@@ -76,10 +104,11 @@ export default function App() {
 
     try {
       const newTweet = await createTweet(tweetText);
-      setTweets([newTweet, ...tweets]);
+      setTweets((prev) => [newTweet, ...prev]);
       setTweetText("");
     } catch (error) {
       console.error("Failed to broadcast tweet entry:", error);
+      alert("Failed to send tweet. Please try again.");
     }
   };
 
@@ -87,7 +116,7 @@ export default function App() {
   const handleDeleteTweet = async (tweetId) => {
     try {
       await deleteTweet(tweetId);
-      setTweets(tweets.filter((t) => String(t.id) !== String(tweetId)));
+      setTweets((prev) => prev.filter((t) => String(t.id) !== String(tweetId)));
     } catch (error) {
       console.error("Failed to remove tweet entry:", error);
     }
@@ -122,14 +151,27 @@ export default function App() {
 
     try {
       const updatedTweet = await likeTweet(tweetId);
-      setTweets((prevTweets) =>
-        prevTweets.map((t) =>
-          String(t.id) === String(tweetId) ? { ...t, ...updatedTweet } : t,
-        ),
-      );
+      if (updatedTweet) {
+        setTweets((prevTweets) =>
+          prevTweets.map((t) =>
+            String(t.id) === String(tweetId)
+              ? {
+                  ...t,
+                  ...updatedTweet,
+                  isLiked: updatedTweet.isLiked ?? updatedTweet.is_liked,
+                  is_liked: updatedTweet.isLiked ?? updatedTweet.is_liked,
+                  likesCount:
+                    updatedTweet.likesCount ?? updatedTweet.likes_count,
+                  likes_count:
+                    updatedTweet.likesCount ?? updatedTweet.likes_count,
+                }
+              : t,
+          ),
+        );
+      }
     } catch (error) {
       console.error("Failed to persist like interaction:", error);
-      fetchTweets();
+      fetchTweets(); // Rollback to synced database state on error
     }
   };
 
@@ -164,34 +206,59 @@ export default function App() {
 
     try {
       const updatedTweet = await repostTweet(tweetId);
-      setTweets((prevTweets) =>
-        prevTweets.map((t) =>
-          String(t.id) === String(tweetId) ? { ...t, ...updatedTweet } : t,
-        ),
-      );
+      if (updatedTweet) {
+        setTweets((prevTweets) =>
+          prevTweets.map((t) =>
+            String(t.id) === String(tweetId)
+              ? {
+                  ...t,
+                  ...updatedTweet,
+                  isReposted:
+                    updatedTweet.isReposted ?? updatedTweet.is_reposted,
+                  is_reposted:
+                    updatedTweet.isReposted ?? updatedTweet.is_reposted,
+                  repostsCount:
+                    updatedTweet.repostsCount ?? updatedTweet.reposts_count,
+                  reposts_count:
+                    updatedTweet.repostsCount ?? updatedTweet.reposts_count,
+                }
+              : t,
+          ),
+        );
+      }
     } catch (error) {
       console.error("Failed to persist repost interaction:", error);
-      fetchTweets();
+      fetchTweets(); // Rollback to synced database state on error
     }
   };
 
   const handleLogout = () => {
     logoutUser();
+    setUser(null);
     setToken(null);
     setTweets([]);
   };
 
-  // 🔒 AUTH GUARD: If no active token, display authentication modal
-  if (!token) {
+  // ⏳ INITIAL LOADING STATE
+  if (isInitializing) {
+    return (
+      <div className="min-h-screen bg-black text-slate-400 flex items-center justify-center">
+        <p className="animate-pulse text-sm font-medium">
+          Verifying session...
+        </p>
+      </div>
+    );
+  }
+
+  // 🔒 AUTH GUARD: Display modal when no active session exists
+  if (!token || !user) {
     return (
       <div className="min-h-screen bg-black text-slate-100 flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl">
           <h1 className="text-2xl font-bold mb-6 text-center text-sky-400">
             RabbitOtter
           </h1>
-          <AuthModal
-            onLoginSuccess={() => setToken(localStorage.getItem("token"))}
-          />
+          <AuthModal onLoginSuccess={initAuth} />
         </div>
       </div>
     );
@@ -201,15 +268,22 @@ export default function App() {
     <div className="min-h-screen bg-black text-slate-100 flex justify-center selection:bg-sky-500/30">
       <div className="flex w-full max-w-7xl px-4 gap-2">
         {/* LEFT SIDEBAR NAVIGATION */}
-        <Sidebar />
+        <Sidebar user={user} onLogout={handleLogout} />
 
         {/* CENTER TIMELINE */}
         <main className="flex-1 max-w-2xl border-r border-slate-800 min-h-screen pb-24">
           <header className="sticky top-0 bg-black/80 backdrop-blur-md border-b border-slate-800 p-4 z-10 flex flex-col gap-4">
             <div className="flex items-center justify-between">
-              <h1 className="text-xl font-bold tracking-tight text-slate-100">
-                {isSearching ? `Search results for "${searchQuery}"` : "Home"}
-              </h1>
+              <div>
+                <h1 className="text-xl font-bold tracking-tight text-slate-100">
+                  {isSearching ? `Search results for "${searchQuery}"` : "Home"}
+                </h1>
+                {user?.username && (
+                  <p className="text-xs text-slate-400">
+                    Logged in as @{user.username}
+                  </p>
+                )}
+              </div>
               <div className="flex items-center gap-3">
                 {isSearching && (
                   <button
@@ -246,6 +320,7 @@ export default function App() {
           <TweetFeed
             tweets={tweets}
             loading={loading}
+            currentUser={user}
             isSearching={isSearching}
             searchQuery={searchQuery}
             onDeleteTweet={handleDeleteTweet}

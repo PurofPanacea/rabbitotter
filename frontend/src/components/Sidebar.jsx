@@ -1,6 +1,13 @@
 import { Home, Bell, Mail, Bookmark, User, LogOut } from "lucide-react";
 
-export default function Sidebar() {
+export default function Sidebar({ user, onLogout }) {
+  // Extract initial for avatar fallback
+  const userInitial = user?.name
+    ? user.name.charAt(0).toUpperCase()
+    : user?.username
+      ? user.username.charAt(0).toUpperCase()
+      : "U";
+
   return (
     <aside className="w-20 xl:w-64 h-screen sticky top-0 flex flex-col justify-between py-4 border-r border-slate-800 pr-2">
       <div className="flex flex-col gap-2 items-center xl:items-start">
@@ -41,15 +48,23 @@ export default function Sidebar() {
         </button>
       </div>
 
-      {/* User Profile Footer */}
-      <div className="flex items-center justify-between p-2 rounded-full hover:bg-slate-900 cursor-pointer transition-colors duration-200 xl:w-full">
+      {/* User Profile Footer - DYNAMIC */}
+      <div
+        onClick={onLogout}
+        title="Click to logout"
+        className="flex items-center justify-between p-2 rounded-full hover:bg-slate-900 cursor-pointer transition-colors duration-200 xl:w-full"
+      >
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 bg-sky-600 rounded-full flex items-center justify-center font-bold text-white text-lg shadow-inner">
-            D
+            {userInitial}
           </div>
           <div className="hidden xl:flex flex-col leading-tight">
-            <span className="font-bold text-sm text-slate-200">danz</span>
-            <span className="text-xs text-slate-500">@danz</span>
+            <span className="font-bold text-sm text-slate-200">
+              {user?.name || user?.username || "User"}
+            </span>
+            <span className="text-xs text-slate-500">
+              @{user?.username || "username"}
+            </span>
           </div>
         </div>
         <LogOut className="hidden xl:block w-5 h-5 text-slate-400 hover:text-red-400 transition-colors" />

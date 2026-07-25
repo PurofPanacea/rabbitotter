@@ -3,6 +3,7 @@ import TweetCard from "./TweetCard";
 export default function TweetFeed({
   tweets,
   loading,
+  currentUser, // 👈 Accept currentUser here
   isSearching,
   searchQuery,
   onDeleteTweet,
@@ -43,6 +44,7 @@ export default function TweetFeed({
         <TweetCard
           key={tweet.id}
           tweet={tweet}
+          currentUser={currentUser} // 👈 Pass to TweetCard
           onDeleteTweet={onDeleteTweet}
           onLikeTweet={onLikeTweet}
           onRepostTweet={onRepostTweet}

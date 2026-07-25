@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 
-const JWT_SECRET = process.env.JWT_SECRET || "super-secret-fallback-key";
+// MUST match the fallback in routes/auth.js!
+const JWT_SECRET = process.env.JWT_SECRET || "supersecret_dev_key";
 
 export const verifyToken = (req, res, next) => {
   const authHeader = req.headers.authorization;
