@@ -28,7 +28,8 @@ model User {
 
 model Tweet {
   id        String   @id @default(uuid())
-  content   String // Max length handled by frontend, or @db.VarChar(280)
+  content   String? // Made optional to support media-only posts (e.g. image/GIF only)
+  mediaUrl  String? // Stores uploaded image relative paths or GIF URLs
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -39,6 +40,11 @@ model Tweet {
   // Per-user interactions
   likes   Like[]
   reposts Repost[]
+
+  // Self-relation for Replies / Comments
+  parentId String?
+  parent   Tweet?  @relation("TweetReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies  Tweet[] @relation("TweetReplies")
 }
 
 model Like {

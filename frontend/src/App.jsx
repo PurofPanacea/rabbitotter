@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Sidebar from "./components/Sidebar";
 import TweetComposer from "./components/TweetComposer";
 import TweetFeed from "./components/TweetFeed";
@@ -19,11 +19,16 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(() => localStorage.getItem("token"));
   const [tweetText, setTweetText] = useState("");
+  const [mediaFile, setMediaFile] = useState(null);
+  const [mediaUrl, setMediaUrl] = useState("");
   const [tweets, setTweets] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [isPosting, setIsPosting] = useState(false);
   const [isInitializing, setIsInitializing] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearching, setIsSearching] = useState(false);
+
+  const searchDebounceRef = useRef(null);
 
   // 🛡️ INITIALIZE & VERIFY ACTIVE SESSION ON BOOT
   const initAuth = async () => {
@@ -69,10 +74,12 @@ export default function App() {
     }
   };
 
-  // 🔍 SEARCH HANDLER
-  const handleSearch = async (e) => {
+  // 🔍 DEBOUNCED SEARCH HANDLER
+  const handleSearch = (e) => {
     const query = e.target.value;
     setSearchQuery(query);
+
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
 
     if (!query.trim()) {
       setIsSearching(false);
@@ -81,34 +88,79 @@ export default function App() {
     }
 
     setIsSearching(true);
-    setLoading(true);
-    try {
-      const data = await searchTweets(query);
-      setTweets(data || []);
-    } catch (error) {
-      console.error("Search query execution failed:", error);
-    } finally {
-      setLoading(false);
-    }
+    searchDebounceRef.current = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const data = await searchTweets(query);
+        setTweets(data || []);
+      } catch (error) {
+        console.error("Search query execution failed:", error);
+      } finally {
+        setLoading(false);
+      }
+    }, 300);
   };
 
   const clearSearch = () => {
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
     setSearchQuery("");
     setIsSearching(false);
     fetchTweets();
   };
 
   // 📬 POST TWEET HANDLER
-  const handlePostTweet = async () => {
-    if (!tweetText.trim() || tweetText.length > 280) return;
+  const handlePostTweet = async (incomingPayload) => {
+    if (isPosting) return;
 
+    setIsPosting(true);
     try {
-      const newTweet = await createTweet(tweetText);
-      setTweets((prev) => [newTweet, ...prev]);
+      let payload = incomingPayload;
+
+      // Fallback construction if payload was not passed directly from TweetComposer
+      if (!payload) {
+        const trimmedText = tweetText.trim();
+        if (mediaFile) {
+          const formData = new FormData();
+          if (trimmedText) formData.append("content", trimmedText);
+          formData.append("media", mediaFile);
+          payload = formData;
+        } else {
+          payload = {
+            content: trimmedText || null,
+            mediaUrl: mediaUrl.trim() || null,
+          };
+        }
+      }
+
+      // 🧪 DEBUG LOGS
+      console.log("=== [App.jsx handlePostTweet] START ===");
+      console.log("Is payload FormData?", payload instanceof FormData);
+      if (payload instanceof FormData) {
+        for (let [key, val] of payload.entries()) {
+          console.log(`FormData key: ${key} ->`, val);
+        }
+      } else {
+        console.log("Payload Object:", payload);
+      }
+
+      const newTweet = await createTweet(payload);
+      console.log("=== [App.jsx handlePostTweet] SUCCESS ===", newTweet);
+
+      if (newTweet) {
+        setTweets((prev) => [newTweet, ...prev]);
+      }
+
+      // Reset composer state
       setTweetText("");
+      setMediaFile(null);
+      setMediaUrl("");
     } catch (error) {
       console.error("Failed to broadcast tweet entry:", error);
-      alert("Failed to send tweet. Please try again.");
+      alert(
+        "Failed to send tweet. Please check browser dev console for details.",
+      );
+    } finally {
+      setIsPosting(false);
     }
   };
 
@@ -122,14 +174,14 @@ export default function App() {
     }
   };
 
-  // ❤️ OPTIMISTIC UI LIKE HANDLER WITH DATABASE PERSISTENCE & ROLLBACK
+  // ❤️ OPTIMISTIC UI LIKE HANDLER WITH ROLLBACK
   const handleLikeTweet = async (tweetId) => {
     setTweets((prevTweets) =>
       prevTweets.map((tweet) => {
         if (String(tweet.id) === String(tweetId)) {
           const currentlyLiked = Boolean(tweet.isLiked || tweet.is_liked);
           const currentLikes = Number(
-            tweet.likesCount || tweet.likes_count || 0,
+            tweet.likesCount ?? tweet.likes_count ?? 0,
           );
 
           const nextLiked = !currentlyLiked;
@@ -171,11 +223,11 @@ export default function App() {
       }
     } catch (error) {
       console.error("Failed to persist like interaction:", error);
-      fetchTweets(); // Rollback to synced database state on error
+      fetchTweets();
     }
   };
 
-  // 🔄 OPTIMISTIC UI REPOST HANDLER WITH DATABASE PERSISTENCE & ROLLBACK
+  // 🔄 OPTIMISTIC UI REPOST HANDLER WITH ROLLBACK
   const handleRepostTweet = async (tweetId) => {
     setTweets((prevTweets) =>
       prevTweets.map((tweet) => {
@@ -184,7 +236,7 @@ export default function App() {
             tweet.is_reposted || tweet.isReposted,
           );
           const currentReposts = Number(
-            tweet.reposts_count || tweet.repostsCount || 0,
+            tweet.repostsCount ?? tweet.reposts_count ?? 0,
           );
 
           const nextReposted = !currentlyReposted;
@@ -228,7 +280,7 @@ export default function App() {
       }
     } catch (error) {
       console.error("Failed to persist repost interaction:", error);
-      fetchTweets(); // Rollback to synced database state on error
+      fetchTweets();
     }
   };
 
@@ -250,7 +302,7 @@ export default function App() {
     );
   }
 
-  // 🔒 AUTH GUARD: Display modal when no active session exists
+  // 🔒 AUTH GUARD
   if (!token || !user) {
     return (
       <div className="min-h-screen bg-black text-slate-100 flex items-center justify-center p-4">
@@ -314,7 +366,13 @@ export default function App() {
           <TweetComposer
             tweetText={tweetText}
             setTweetText={setTweetText}
+            mediaFile={mediaFile}
+            setMediaFile={setMediaFile}
+            mediaUrl={mediaUrl}
+            setMediaUrl={setMediaUrl}
             onPostTweet={handlePostTweet}
+            currentUser={user}
+            isPosting={isPosting}
           />
 
           <TweetFeed

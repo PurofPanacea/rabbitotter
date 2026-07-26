@@ -1,7 +1,9 @@
 import axios from "axios";
 
 // 🌐 Target host dynamic IP on port 5001 root API base
-const API_BASE_URL = `http://${window.location.hostname}:5001/api`;
+const HOSTNAME = window.location.hostname || "localhost";
+export const BACKEND_BASE_URL = `http://${HOSTNAME}:5001`;
+const API_BASE_URL = `${BACKEND_BASE_URL}/api`;
 
 // Create an Axios instance with base URL configuration
 const api = axios.create({
@@ -33,6 +35,19 @@ const handleAxiosError = (error, actionName) => {
   );
   console.error(formattedError);
   throw formattedError;
+};
+
+// Helper to format relative image upload paths into absolute backend URLs
+export const getMediaUrl = (url) => {
+  if (!url) return null;
+  if (
+    url.startsWith("http://") ||
+    url.startsWith("https://") ||
+    url.startsWith("blob:")
+  ) {
+    return url;
+  }
+  return `${BACKEND_BASE_URL}${url.startsWith("/") ? "" : "/"}${url}`;
 };
 
 // ============================================================================
@@ -82,7 +97,6 @@ export const fetchCurrentUser = async () => {
     }
     return null;
   } catch (error) {
-    // If token is invalid or expired, purge invalid credentials from localStorage
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     return null;
@@ -95,10 +109,10 @@ export const logoutUser = () => {
 };
 
 // ============================================================================
-// TWEET API CALLS
+// TWEET & REPLY API CALLS
 // ============================================================================
 
-// 1. Fetch all tweets for the feed (token automatically attached via interceptor)
+// 1. Fetch all top-level tweets for the feed
 export const getTweets = async () => {
   try {
     const response = await api.get("/tweets");
@@ -120,10 +134,24 @@ export const searchTweets = async (query) => {
   }
 };
 
-// 3. Create a new tweet
-export const createTweet = async (content) => {
+// 3. Create a new tweet (Accepts string, object, or FormData)
+export const createTweet = async (payload) => {
   try {
-    const response = await api.post("/tweets", { content });
+    let requestData = payload;
+
+    if (typeof payload === "string") {
+      requestData = { content: payload };
+    }
+
+    // DEBUG DIAGNOSTICS
+    console.log("🔍 [api.js createTweet] Sending payload:", requestData);
+    console.log(
+      "🔍 [api.js createTweet] Is FormData?",
+      requestData instanceof FormData,
+    );
+
+    // Axios automatically handles boundary formatting when passing FormData
+    const response = await api.post("/tweets", requestData);
     return response.data;
   } catch (error) {
     handleAxiosError(error, "POST Tweet");
@@ -150,10 +178,9 @@ export const likeTweet = async (tweetId) => {
   }
 };
 
-// Aliases for toggle functions
 export const toggleTweetLike = likeTweet;
 
-// 6. Repost a tweet
+// 6. Toggle repost status on a tweet
 export const repostTweet = async (tweetId) => {
   try {
     const response = await api.post(`/tweets/${tweetId}/repost`, {});
@@ -164,3 +191,37 @@ export const repostTweet = async (tweetId) => {
 };
 
 export const toggleTweetRepost = repostTweet;
+
+// 7. Get single tweet with its complete reply thread
+export const getTweetById = async (tweetId) => {
+  try {
+    const response = await api.get(`/tweets/${tweetId}`);
+    return response.data;
+  } catch (error) {
+    handleAxiosError(error, "GET Tweet Details");
+  }
+};
+
+// 8. Post a reply to a tweet (Accepts string, object, or FormData payload)
+export const replyToTweet = async (tweetId, payload) => {
+  try {
+    let requestData = payload;
+
+    if (typeof payload === "string") {
+      requestData = { content: payload };
+    }
+
+    // DEBUG DIAGNOSTICS
+    console.log("🔍 [api.js replyToTweet] Sending payload:", requestData);
+    console.log(
+      "🔍 [api.js replyToTweet] Is FormData?",
+      requestData instanceof FormData,
+    );
+
+    // Axios automatically handles boundary formatting when passing FormData
+    const response = await api.post(`/tweets/${tweetId}/reply`, requestData);
+    return response.data;
+  } catch (error) {
+    handleAxiosError(error, "POST Reply");
+  }
+};
